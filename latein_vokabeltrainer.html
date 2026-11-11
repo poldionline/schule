@@ -213,12 +213,13 @@
       <p class="muted" style="margin-top:-6px">Füge unten eine Liste ein oder tippe die Vokabeln direkt in die Tabelle. Alles lässt sich jederzeit bearbeiten.</p>
       <div class="tablewrap">
         <table>
-          <thead><tr><th></th><th>Latein</th><th>Deutsch</th><th></th></tr></thead>
+          <thead><tr><th></th><th>Latein</th><th>Deutsch</th><th>Stammformen <span class="muted" style="text-transform:none">(optional)</span></th><th></th></tr></thead>
           <tbody id="tbody"></tbody>
         </table>
       </div>
       <div class="row" style="margin-top:12px">
         <button id="addRow">＋ Zeile</button>
+        <button id="autoSF" title="Trägt bei bekannten Verben die Stammformen ein">Stammformen automatisch ergänzen</button>
         <button id="clearAll" class="danger">Alle löschen</button>
         <span style="flex:1"></span>
         <button id="exportBtn">Liste speichern (.txt)</button>
@@ -226,7 +227,7 @@
 
       <details open style="margin-top:14px">
         <summary>Vokabeln als Text einfügen</summary>
-        <p class="muted">Eine Vokabel pro Zeile: <code>latein = deutsch</code> (auch Tab oder <code> - </code> als Trenner). Mehrere deutsche Bedeutungen mit Komma oder Semikolon trennen. Eine falsche Bedeutung macht die Antwort falsch. Fehlen nur Bedeutungen, zählt sie als richtig und wird gelb vermerkt.</p>
+        <p class="muted">Eine Vokabel pro Zeile: <code>latein = deutsch</code> (auch Tab oder <code> - </code> als Trenner). Mehrere deutsche Bedeutungen mit Komma oder Semikolon trennen. Optional mit Stammformen: <code>latein = deutsch | stammformen</code>. Eine falsche Bedeutung macht die Antwort falsch. Fehlen nur Bedeutungen, zählt sie als richtig und wird gelb vermerkt.</p>
         <textarea id="paste" style="min-height:160px" placeholder="amicus, -i m. = Freund&#10;fanum, -i = Heiligtum, Tempel"></textarea>
         <div class="row" style="margin-top:8px"><button id="pasteBtn">Hinzufügen</button></div>
         <div class="status muted" id="status"></div>
@@ -254,6 +255,8 @@
         </label>
       </div>
       <label class="check"><input type="checkbox" id="typo"> Kleine Tippfehler tolerieren (ein Buchstabe bei längeren Wörtern)</label>
+      <label class="check"><input type="checkbox" id="sfOn"> Stammformen zusätzlich zur Bedeutung abfragen (bei Verben) <span class="muted" id="sfCount"></span></label>
+      <label class="check hidden" id="sfOnlyWrap" style="margin-left:26px"><input type="checkbox" id="sfOnly"> Nur Wörter mit Stammformen abfragen</label>
       <div class="row" style="margin-top:14px">
         <button class="primary" id="start" style="padding:12px 26px;font-size:1.05rem">▶ Abfrage starten</button>
       </div>
@@ -276,6 +279,7 @@
       <div id="typeArea">
         <input class="answer" id="answer" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Antwort eingeben …">
         <div class="hint" id="hint"></div>
+        <div id="sfArea" class="hidden" style="margin-top:14px"><input class="answer" id="sfAnswer" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Stammformen, z. B. ferre, fero, tuli, latum"><div class="hint" id="sfHint"></div></div>
         <div class="actions"><button class="primary" id="checkBtn">Prüfen ↵</button><button id="skipBtn">Weiß ich nicht</button></div>
       </div>
 
@@ -392,10 +396,60 @@ let vocab = [];
 try { vocab = JSON.parse(localStorage.getItem(STORE) || '[]'); } catch(e){ vocab = []; }
 const save = () => { try{ localStorage.setItem(STORE, JSON.stringify(vocab)); }catch(e){} updateCount(); };
 
+/* ====================== Stammformen ====================== */
+const A_REG='amare laudare vocare portare narrare clamare spectare pugnare superare liberare occupare parare vastare appellare aedificare exspectare laborare nuntiare oppugnare rogare servare vitare curare dubitare errare habitare imperare monstrare putare sperare vexare';
+const E_REG='monere habere debere terrere placere carere', I_REG='audire custodire munire scire impedire punire finire servire dormire';
+const IRR=`esse, sum, fui|posse, possum, potui|abesse, absum, afui|adesse, adsum, adfui|prodesse, prosum, profui|ferre, fero, tuli, latum|afferre, affero, attuli, allatum|auferre, aufero, abstuli, ablatum|conferre, confero, contuli, collatum|inferre, infero, intuli, illatum|referre, refero, rettuli, relatum|ire, eo, ii, itum|velle, volo, volui|nolle, nolo, nolui|malle, malo, malui|fieri, fio, factus sum|dare, do, dedi, datum|stare, sto, steti, statum|iuvare, iuvo, iuvi, iutum|videre, video, vidi, visum|sedere, sedeo, sedi, sessum|movere, moveo, movi, motum|manere, maneo, mansi, mansum|respondere, respondeo, respondi, responsum|ridere, rideo, risi, risum|tenere, teneo, tenui, tentum|docere, doceo, docui, doctum|delere, deleo, delevi, deletum|iubere, iubeo, iussi, iussum|suadere, suadeo, suasi, suasum|timere, timeo, timui|agere, ago, egi, actum|dicere, dico, dixi, dictum|ducere, duco, duxi, ductum|facere, facio, feci, factum|conficere, conficio, confeci, confectum|interficere, interficio, interfeci, interfectum|capere, capio, cepi, captum|accipere, accipio, accepi, acceptum|cogere, cogo, coegi, coactum|legere, lego, legi, lectum|scribere, scribo, scripsi, scriptum|mittere, mitto, misi, missum|ponere, pono, posui, positum|petere, peto, petivi, petitum|quaerere, quaero, quaesivi, quaesitum|regere, rego, rexi, rectum|vincere, vinco, vici, victum|vivere, vivo, vixi, victum|relinquere, relinquo, reliqui, relictum|currere, curro, cucurri, cursum|defendere, defendo, defendi, defensum|discedere, discedo, discessi, discessum|cedere, cedo, cessi, cessum|claudere, claudo, clausi, clausum|cognoscere, cognosco, cognovi, cognitum|credere, credo, credidi, creditum|cadere, cado, cecidi, casum|constituere, constituo, constitui, constitutum|vertere, verto, verti, versum|trahere, traho, traxi, tractum|pellere, pello, pepuli, pulsum|sumere, sumo, sumpsi, sumptum|tangere, tango, tetigi, tactum|tollere, tollo, sustuli, sublatum|fugere, fugio, fugi|iacere, iacio, ieci, iactum|cupere, cupio, cupivi, cupitum|rapere, rapio, rapui, raptum|venire, venio, veni, ventum|invenire, invenio, inveni, inventum|sentire, sentio, sensi, sensum|aperire, aperio, aperui, apertum|emere, emo, emi, emptum|gerere, gero, gessi, gestum|vendere, vendo, vendidi, venditum|discere, disco, didici|crescere, cresco, crevi, cretum|sequi, sequor, secutus sum|loqui, loquor, locutus sum|pati, patior, passus sum|uti, utor, usus sum|mori, morior, mortuus sum|nasci, nascor, natus sum|proficisci, proficiscor, profectus sum|progredi, progredior, progressus sum|vereri, vereor, veritus sum|mirari, miror, miratus sum|hortari, hortor, hortatus sum|conari, conor, conatus sum|audere, audeo, ausus sum|gaudere, gaudeo, gavisus sum|dare, do, dedi, datum`;
+const DICT={};
+(function(){
+  const add=s=>{ DICT[normLa(s.split(',')[0])]=s; };
+  A_REG.split(' ').forEach(s=>{ const t=s.slice(0,-3); add(`${s}, ${t}o, ${t}avi, ${t}atum`); });
+  E_REG.split(' ').forEach(s=>{ const t=s.slice(0,-3); add(`${s}, ${t}eo, ${t}ui, ${t}itum`); });
+  I_REG.split(' ').forEach(s=>{ const t=s.slice(0,-3); add(`${s}, ${t}io, ${t}ivi, ${t}itum`); });
+  IRR.split('|').forEach(add);
+})();
+const sfSplit = s => stripPar(s).split(',').map(x=>x.trim()).filter(Boolean);
+/* Stammformen eines Eintrags: eigene Angabe > in der Latein-Spalte enthalten > Wörterbuch */
+function sfOf(v){
+  const own = (v.sf||'').trim();
+  if(own){ const f = sfSplit(own); return f.length>=2 ? {forms:f, fromLa:false} : null; }
+  const f = sfSplit(v.la);
+  if(f.length>=3 && /(re|ri|i)$/.test(normLa(f[0])) && !f.some(x=>/^-|\s[mfn]\.?$|^[mfn]\.?$/.test(x))) return {forms:f, fromLa:true};
+  if(f.length===1){ const d = DICT[normLa(f[0])]; if(d) return {forms:sfSplit(d), fromLa:false}; }
+  return null;
+}
+/* Lateinische Angabe, wie sie in der Abfrage gezeigt/erwartet wird (bei Stammform-Abfrage nur der Infinitiv) */
+function laOf(c){ if(Q && Q.sf){ const s = sfOf(c); if(s && s.fromLa) return s.forms[0]; } return c.la; }
+function checkSF(user, forms, typoOk){
+  const exp = forms.map(f=>{ const alts = f.split('/').map(normLa).filter(Boolean); return {alts, n:((alts[0]||'').split(' ').filter(Boolean).length)||1}; });
+  const toks = normLa(stripPar(user)).split(' ').filter(Boolean);
+  const cp = stripPar(user).split(/[,;]/).map(normLa).filter(Boolean);
+  let ups = [], extra = '';
+  if(cp.length===exp.length) ups = cp;
+  else { let p = 0; for(const e of exp){ if(p>=toks.length) break; ups.push(toks.slice(p,p+e.n).join(' ')); p+=e.n; } if(p<toks.length) extra = toks.slice(p).join(' '); }
+  const items = ups.map((u,i)=>({raw:u, state: exp[i].alts.some(a=>a===u || (typoOk && typoClose(a,u))) ? 'ok' : 'bad'}));
+  if(extra) items.push({raw:extra, state:'bad'});
+  const hits = items.filter(i=>i.state==='ok').length, wrong = items.length-hits, missing = exp.length-ups.length;
+  return {kind:'sf', ok:wrong===0&&missing===0, warn:wrong===0&&hits>0&&missing>0, items, hits, wrong, missing, total:exp.length, exp:forms.join(', ')};
+}
+function sfBlock(sr){
+  const chips = sr.items.map((it,i)=>`<span class="chip ${it.state}" style="animation-delay:${i*90}ms">${it.state==='ok'?'✓ ':'✗ '}${esc(it.raw)}</span>`);
+  for(let k=0;k<sr.missing;k++) chips.push('<span class="chip miss">? fehlt</span>');
+  return `<div class="fbline"><b>Stammformen:</b> ${sr.ok?'alle richtig':`${sr.hits} von ${sr.total} richtig`}</div><div class="chips">${chips.join('')}</div>` + (sr.ok?'':`<div class="fbline">Richtig wäre: <b>${esc(sr.exp)}</b></div>`);
+}
+$('#sfOn').onchange = ()=>$('#sfOnlyWrap').classList.toggle('hidden', !$('#sfOn').checked);
+$('#autoSF').onclick = ()=>{
+  let n = 0;
+  vocab.forEach(v=>{ if(!(v.sf||'').trim() && v.la.trim()){ const s = sfOf(v); if(s && !s.fromLa){ v.sf = s.forms.join(', '); n++; } } });
+  if(n){ save(); renderTable(); }
+  setStatus(n ? `✓ Bei ${n} Verben Stammformen ergänzt.` : 'Keine weiteren bekannten Verben gefunden (Stammformen kannst du in der Spalte selbst eintragen).');
+};
+
 /* ====================== Vokabelliste (UI) ====================== */
 function updateCount(){
   const n = vocab.filter(v=>v.la.trim()&&v.de.trim()).length;
   $('#countInfo').textContent = n ? `${n} Vokabeln gespeichert` : '';
+  { const k = vocab.filter(v=>sfOf(v)).length; $('#sfCount').textContent = k ? `(${k} Wörter mit Stammformen)` : '(noch keine Wörter mit Stammformen)'; }
   const sel = $('#amount'), old = sel.value;
   const opts = [['all','Alle ('+n+')']];
   [10,20,30,50].forEach(k=>{ if(n>k) opts.push([k,k+' zufällige']); });
@@ -409,8 +463,9 @@ function renderTable(focusLast){
       <td class="n">${i+1}</td>
       <td><input data-f="la" value="${esc(v.la)}" placeholder="Latein"></td>
       <td><input data-f="de" value="${esc(v.de)}" placeholder="Deutsch"></td>
+      <td><input data-f="sf" value="${esc(v.sf||'')}" placeholder="ferre, fero, tuli, latum"></td>
       <td class="x"><button title="Zeile löschen" data-del>✕</button></td>
-    </tr>`).join('') || `<tr><td colspan="4" class="muted" style="padding:16px;text-align:center">Noch keine Vokabeln. Füge unten eine Liste ein oder tippe sie hier ein.</td></tr>`;
+    </tr>`).join('') || `<tr><td colspan="5" class="muted" style="padding:16px;text-align:center">Noch keine Vokabeln. Füge unten eine Liste ein oder tippe sie hier ein.</td></tr>`;
   updateCount();
   if(focusLast){ const ins = tb.querySelectorAll('tr:last-child input'); if(ins[0]) ins[0].focus(); }
 }
@@ -427,7 +482,7 @@ $('#tbody').addEventListener('click', e=>{
 $('#addRow').onclick = ()=>{ vocab.push({id:uid(),la:'',de:''}); save(); renderTable(true); };
 $('#clearAll').onclick = ()=>{ if(vocab.length && confirm('Wirklich alle Vokabeln löschen?')){ vocab=[]; save(); renderTable(); } };
 $('#exportBtn').onclick = ()=>{
-  const txt = vocab.filter(v=>v.la||v.de).map(v=>`${v.la} = ${v.de}`).join('\n');
+  const txt = vocab.filter(v=>v.la||v.de).map(v=>`${v.la} = ${v.de}${v.sf?' | '+v.sf:''}`).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));
   a.download = 'latein-vokabeln.txt'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
@@ -440,7 +495,8 @@ $('#pasteBtn').onclick = ()=>{
     if((m = line.match(/^(.*?)(?:\t|\s*=\s*)(.+)$/))){ la=m[1]; de=m[2]; }
     else if((m = line.match(/^(.*?)\s[–—-]\s(.+)$/))){ la=m[1]; de=m[2]; }
     else if((m = line.match(/^(.*?);\s*(.+)$/))){ la=m[1]; de=m[2]; }
-    if(la && de && la.trim() && de.trim()){ vocab.push({id:uid(), la:la.trim(), de:de.trim()}); added++; }
+    let sf = ''; if(de){ const p = de.split(/\s*\|\s*/); de = p[0]; sf = (p[1]||'').trim(); }
+    if(la && de && la.trim() && de.trim()){ vocab.push({id:uid(), la:la.trim(), de:de.trim(), sf}); added++; }
   }
   if(added){ $('#paste').value=''; save(); renderTable(); setStatus(`✓ ${added} Vokabeln hinzugefügt.`); }
   else alert('Keine passenden Zeilen gefunden. Format: latein = deutsch');
@@ -850,18 +906,20 @@ function showStreak(bump){
 }
 
 function startQuiz(cards, opts){
-  Q = { cards: shuffle(cards), i:0, wrong:[], right:0, total:cards.length, mode:opts.mode, dir:opts.dir, typo:opts.typo, partial:[], forced:0, state:'', streak:0, answered:false };
+  Q = { cards: shuffle(cards), i:0, wrong:[], right:0, total:cards.length, mode:opts.mode, dir:opts.dir, typo:opts.typo, sf:opts.sf, partial:[], forced:0, state:'', streak:0, answered:false };
   ac(); SFX.start(); show('quiz'); showStreak(); nextCard();
 }
 $('#start').onclick = ()=>{
-  const valid = vocab.filter(v=>v.la.trim() && v.de.trim());
+  let valid = vocab.filter(v=>v.la.trim() && v.de.trim());
+  const sfOn = $('#sfOn').checked;
+  if(sfOn && $('#sfOnly').checked){ valid = valid.filter(sfOf); if(!valid.length){ alert('Keine Vokabeln mit Stammformen gefunden. Trage sie in der Spalte „Stammformen“ ein oder klicke auf „Stammformen automatisch ergänzen“.'); return; } }
   if(valid.length < 1){ alert('Bitte zuerst Vokabeln hinzufügen (Text einfügen oder in die Tabelle tippen).'); return; }
   let pool = shuffle(valid);
   const amt = $('#amount').value; if(amt!=='all') pool = pool.slice(0, +amt);
-  startQuiz(pool, {mode:$('#mode').value, dir:$('#dir').value, typo:$('#typo').checked});
+  startQuiz(pool, {mode:$('#mode').value, dir:$('#dir').value, typo:$('#typo').checked, sf:sfOn});
 };
 
-function expectedText(){ return Q.curDir==='la-de' ? Q.cur.de : Q.cur.la; }
+function expectedText(){ return Q.curDir==='la-de' ? Q.cur.de : laOf(Q.cur); }
 
 function nextCard(){
   if(Q.i >= Q.cards.length) return finish();
@@ -869,7 +927,8 @@ function nextCard(){
   Q.curDir = Q.dir==='mix' ? (Math.random()<.5?'la-de':'de-la') : Q.dir;
   const fromLa = Q.curDir==='la-de';
   $('#qDir').textContent = fromLa ? 'Latein → Deutsch' : 'Deutsch → Latein';
-  $('#qPrompt').textContent = fromLa ? c.la : c.de;
+  Q.curSF = Q.sf ? sfOf(c) : null;
+  $('#qPrompt').textContent = fromLa ? laOf(c) : c.de;
   info();
   $('#qProg').style.width = (Q.i/Q.cards.length*100)+'%';
   const fb = $('#feedback'); fb.className='feedback'; fb.innerHTML='';
@@ -877,9 +936,10 @@ function nextCard(){
   const typing = Q.mode==='type';
   $('#typeArea').classList.toggle('hidden', !typing);
   $('#flipArea').classList.toggle('hidden', typing);
+  $('#sfArea').classList.toggle('hidden', !(typing && Q.curSF));
   $('#overrideBtn').classList.add('hidden');
   anim($('#qcard'),'anim-in');
-  if(typing){ const a=$('#answer'); a.value=''; a.disabled=false; updateHint(); a.focus(); }
+  if(typing){ const a=$('#answer'); a.value=''; a.disabled=false; const sa=$('#sfAnswer'); sa.value=''; sa.disabled=false; $('#sfHint').textContent = Q.curSF ? `Gesucht: ${Q.curSF.forms.length} Stammformen (mit Komma trennen)` : ''; updateHint(); a.focus(); }
   else $('#showBtn').focus();
 }
 
@@ -908,28 +968,32 @@ function renderChips(res){
   return `<div class="chips">${parts.join('')}</div>`;
 }
 
-function judge(res, userText){
+function judge(res, userText, sr){
   Q.answered = true; Q.state = 'bad';
   const fb = $('#feedback'), card = $('#qcard'), exp = expectedText();
   const forceBtn = $('#overrideBtn'); forceBtn.classList.add('hidden');
-  if(res.ok){
+  const sfOk = !sr || sr.ok;
+  if(res.ok && sfOk){
     Q.state = 'ok'; Q.right++; Q.streak++;
     fb.className = 'feedback ok';
     if(res.kind==='de') fb.innerHTML = `<div class="fbtitle">✓ Richtig – ${res.total===1?'die Bedeutung':'alle '+res.total+' Bedeutungen'}!</div>${renderChips(res)}`;
     else fb.innerHTML = `<div class="fbtitle">✓ Richtig!</div><div class="fbline"><b>${esc(exp)}</b></div>`;
     SFX.ok(); anim(card,'anim-ok');
     if(Q.streak>=3 && Q.streak%3===0) setTimeout(()=>SFX.streak(Q.streak), 380);
-  } else if(res.warn){
+  } else if((res.ok||res.warn) && (sfOk||sr.warn)){
     Q.state = 'warn'; Q.right++; Q.streak++; Q.partial.push({card:Q.cur});
     fb.className = 'feedback warn';
-    if(res.kind==='de'){
+    if(res.kind==='de' && res.warn){
       fb.innerHTML = `<div class="fbtitle">⚠ Gewertet, aber unvollständig – es ${res.missing===1?'fehlt':'fehlen'} noch ${res.missing} von ${res.total} ${res.total===1?'Bedeutung':'Bedeutungen'}</div>${renderChips(res)}<div class="fbline">Das ist kein Fehler, nur vermerkt. Vollständig: <b>${esc(exp)}</b></div>`;
     }
+    if(!(res.kind==='de' && res.warn)) fb.innerHTML = '<div class="fbtitle">⚠ Gewertet, aber unvollständig – es fehlen noch Stammformen</div>';
     SFX.warn(); anim(card,'anim-warn');
   } else {
     Q.wrong.push(Q.cur); Q.prevStreak = Q.streak; Q.streak = 0;
     fb.className = 'feedback bad';
-    if(res.kind==='de'){
+    if(res.ok || res.warn){
+      fb.innerHTML = '<div class="fbtitle">✗ Bedeutung richtig, aber die Stammformen stimmen nicht</div>' + (res.kind==='de' ? renderChips(res) : '');
+    } else if(res.kind==='de'){
       let title;
       if(!userText) title = '✗ Nicht gewusst';
       else if(res.wrong>0) title = '✗ Falsch – eine falsche Bedeutung macht die ganze Antwort falsch';
@@ -946,33 +1010,38 @@ function judge(res, userText){
     SFX.bad(); anim(card,'anim-shake');
     forceBtn.classList.remove('hidden');
   }
+  if(sr) fb.innerHTML += sfBlock(sr);
   showStreak(true); info();
-  $('#answer').disabled = true;
+  $('#answer').disabled = true; $('#sfAnswer').disabled = true;
   $('#nextArea').classList.remove('hidden'); $('#nextBtn').focus();
 }
 function check(){
   if(Q.answered) return;
-  const el = $('#answer'), val = el.value;
-  if(!val.trim()){ el.focus(); anim(el,'anim-shake'); return; }
-  const res = Q.curDir==='la-de' ? checkDe(val, Q.cur.de, Q.typo) : checkLa(val, Q.cur.la, Q.typo);
-  judge(res, val.trim());
+  const el = $('#answer'), val = el.value, sv = Q.curSF ? $('#sfAnswer').value : '';
+  if(!val.trim() && !sv.trim()){ el.focus(); anim(el,'anim-shake'); return; }
+  const res = Q.curDir==='la-de' ? checkDe(val, Q.cur.de, Q.typo) : checkLa(val, laOf(Q.cur), Q.typo);
+  const sr = Q.curSF ? checkSF(sv, Q.curSF.forms, Q.typo) : null;
+  judge(res, val.trim() || sv.trim(), sr);
 }
 $('#checkBtn').onclick = check;
 $('#skipBtn').onclick = ()=>{
   if(Q.answered) return;
   const exp = splitDe(Q.cur.de);
-  judge(Q.curDir==='la-de' ? {kind:'de', ok:false, warn:false, items:[], hits:0, wrong:0, missing:exp.length, total:exp.length} : {kind:'la', ok:false}, '');
+  judge(Q.curDir==='la-de' ? {kind:'de', ok:false, warn:false, items:[], hits:0, wrong:0, missing:exp.length, total:exp.length} : {kind:'la', ok:false}, '', Q.curSF ? {kind:'sf', ok:false, warn:false, items:[], hits:0, wrong:0, missing:Q.curSF.forms.length, total:Q.curSF.forms.length, exp:Q.curSF.forms.join(', ')} : null);
 };
 $('#overrideBtn').onclick = ()=>{
   if(!Q.answered || Q.state!=='bad') return;
   const k = Q.wrong.lastIndexOf(Q.cur); if(k>=0) Q.wrong.splice(k,1);
   Q.right++; Q.streak = (Q.prevStreak||0) + 1; Q.forced++; Q.state = 'forced';
   const fb = $('#feedback'); fb.className = 'feedback ok';
-  fb.innerHTML = `<div class="fbtitle">✓ Trotzdem gewertet</div><div class="fbline"><b>${esc(expectedText())}</b></div>`;
+  fb.innerHTML = `<div class="fbtitle">✓ Trotzdem gewertet</div><div class="fbline"><b>${esc(expectedText())}</b></div>${Q.curSF?`<div class="fbline">Stammformen: <b>${esc(Q.curSF.forms.join(', '))}</b></div>`:''}`;
   $('#overrideBtn').classList.add('hidden');
   SFX.ok(); anim($('#qcard'),'anim-ok'); showStreak(true); info(); $('#nextBtn').focus();
 };
 $('#answer').addEventListener('keydown', e=>{
+  if(e.key==='Enter'){ e.preventDefault(); Q.answered ? advance() : (Q.curSF && !$('#sfAnswer').value.trim() ? $('#sfAnswer').focus() : check()); }
+});
+$('#sfAnswer').addEventListener('keydown', e=>{
   if(e.key==='Enter'){ e.preventDefault(); Q.answered ? advance() : check(); }
 });
 function advance(){ SFX.next(); Q.i++; nextCard(); }
@@ -981,7 +1050,7 @@ $('#nextBtn').onclick = advance;
 // Karteikarten-Modus (Selbstbewertung)
 $('#showBtn').onclick = ()=>{
   const fb = $('#feedback'); fb.className='feedback neutral';
-  fb.innerHTML = `<div class="reveal">${esc(expectedText())}</div><span class="muted">Hast du es (vollständig) gewusst?</span>`;
+  fb.innerHTML = `<div class="reveal">${esc(expectedText())}</div>${Q.curSF?`<div class="reveal" style="font-size:1.1rem">${esc(Q.curSF.forms.join(', '))}</div>`:''}<span class="muted">Hast du es (vollständig) gewusst?</span>`;
   SFX.flip();
   $('#flipArea').classList.add('hidden'); $('#rateArea').classList.remove('hidden'); $('#rightBtn').focus();
 };
@@ -1024,7 +1093,7 @@ function finish(){
   SFX.fin(pct);
   if(pct>=80) setTimeout(confetti, 200);
 }
-$('#retryBtn').onclick = ()=>startQuiz([...new Set(Q.wrong)], {mode:Q.mode, dir:Q.dir, typo:Q.typo});
+$('#retryBtn').onclick = ()=>startQuiz([...new Set(Q.wrong)], {mode:Q.mode, dir:Q.dir, typo:Q.typo, sf:Q.sf});
 $('#againBtn').onclick = ()=>$('#start').click();
 $('#backBtn').onclick = ()=>show('setup');
 

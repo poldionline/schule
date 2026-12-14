@@ -63,7 +63,7 @@ button{font:inherit;cursor:pointer}
 <b>Shift · Leertaste</b><span>rennen · springen</span>
 <b>E</b><span>benutzen: Turmtür, Falltür, Leiter, Telefon, Scheinwerfer, Fernglas, Hupe, Panzerspähwagen (WASD fahren · Linksklick feuern)</span>
 
-<b>T · R · M · Z</b><span>Tageszeit · Schnee · Ton · Zoom halten</span><b>V</b><span>Überflug: automatischer Kameraflug (Mausrad = Tempo)</span><b>F</b><span>freier Flug (Leertaste hoch · C runter · Shift schnell)</span><b>Grenzübergang</b><span>am Kontrollhäuschen oder am KFZ-Übergang am anderen Mauerende E drücken – Papiere vorzeigen, dann öffnen sich Schranken und Tore</span>
+<b>T · R · M · Z</b><span>Tageszeit · Schnee · Ton · Zoom halten</span><b>V</b><span>Überflug: automatischer Kameraflug (Mausrad = Tempo)</span><b>F</b><span>freier Flug (Leertaste hoch · C runter · Shift schnell)</span><b>Grenzübergang</b><span>Bornholmer Straße, für Autos und Fußgänger: an einem Kontrollposten E drücken – zu Fuß öffnet sich der Fußgängerweg. Mit dem Panzer rechts an die Schranke fahren: nur deine Fahrtrichtung öffnet sich</span>
 </div>
 <button id="go" disabled>Wird geladen …</button>
 </div></div>
@@ -105,8 +105,9 @@ composer.addPass(new OutputPass());
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const rand=mulberry32(19850813);
 const R=(a,b)=>a+rand()*(b-a);
-const mkC=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-function TX(c,rx=1,ry=1,srgb=true){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=MAXANI;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return t}
+const mkC=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d',{willReadFrequently:true});return c};
+const TXC=[new WeakMap(),new WeakMap()];
+function TX(c,rx=1,ry=1,srgb=true){const m=TXC[+srgb],b=m.get(c),t=b?b.clone():new THREE.CanvasTexture(c);if(b)t.needsUpdate=true;else m.set(c,t);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=MAXANI;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return t}
 function noiseFill(g,w,h,amp){const id=g.getImageData(0,0,w,h),d=id.data;for(let i=0;i<d.length;i+=4){const n=(rand()-.5)*amp;d[i]+=n;d[i+1]+=n;d[i+2]+=n}g.putImageData(id,0,0)}
 
 /* ---------- Procedural textures ---------- */
@@ -209,7 +210,7 @@ for(let i=0;i<4;i++){const l=new THREE.PointLight(0xffffff,0,30,2);scene.add(l);
 const PRESETS=[
 {name:'Abendrot',top:'#27406e',mid:'#d98c78',bot:'#e0a088',sunDir:[-.55,.2,-.8],sunCol:'#ffb27a',sunI:3.2,hemiS:'#8aa0c8',hemiG:'#4a3a35',hemiI:.75,fogD:.0105,night:.15,lamps:.4,expo:1.0,bloom:.38,search:1},
 {name:'Nacht',top:'#02040c',mid:'#081027',bot:'#141c33',sunDir:[.4,.5,-.75],sunCol:'#8fb0ff',sunI:.6,hemiS:'#2a3a66',hemiG:'#0d0f18',hemiI:.6,fogD:.0125,night:1,lamps:1,expo:1.15,bloom:.6,search:1},
-{name:'Wintertag',top:'#7d94ad',mid:'#b8c5d0',bot:'#d0d8dd',sunDir:[.35,.58,-.7],sunCol:'#fff1dc',sunI:2.3,hemiS:'#c6d4e4',hemiG:'#76726a',hemiI:1.0,fogD:.0085,night:0,lamps:0,expo:1.0,bloom:.2,search:0},
+{name:'Wintertag',top:'#7d94ad',mid:'#b8c5d0',bot:'#d0d8dd',sunDir:[.35,.58,-.7],sunCol:'#fff1dc',sunI:2.3,hemiS:'#c6d4e4',hemiG:'#76726a',hemiI:1.0,fogD:.0032,night:0,lamps:0,expo:1.0,bloom:.2,search:0},
 {name:'Morgennebel',top:'#6f86a8',mid:'#e3c9c0',bot:'#d9cdc8',sunDir:[-.35,.24,-.9],sunCol:'#ffd9b0',sunI:1.5,hemiS:'#b7c4d8',hemiG:'#6a625c',hemiI:.9,fogD:.026,night:.05,lamps:.3,expo:1.05,bloom:.3,search:1}
 ];
 const PC=PRESETS.map(p=>({top:new THREE.Color(p.top),mid:new THREE.Color(p.mid),bot:new THREE.Color(p.bot),sunCol:new THREE.Color(p.sunCol),hemiS:new THREE.Color(p.hemiS),hemiG:new THREE.Color(p.hemiG),dir:new THREE.Vector3(...p.sunDir).normalize()}));
@@ -432,13 +433,13 @@ function build(){
 
   /* Signalzaun, Hinterlandmauer */
   const ft=TX(fenceCanvas(),160,18,false);ft.colorSpace=THREE.SRGBColorSpace;
-  const fenceM=(x0,x1)=>{const t=TX(fenceCanvas(),160*(x1-x0)/76,18,false);t.colorSpace=THREE.SRGBColorSpace;const f=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0,2.2),new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.35,side:THREE.DoubleSide,color:0x9aa0a6}));f.position.set((x0+x1)/2,1.3,27);scene.add(f)};fenceM(-38,-37);fenceM(-31,31);fenceM(37,38);
+  const fenceM=(x0,x1)=>{const t=TX(fenceCanvas(),160*(x1-x0)/76,18,false);t.colorSpace=THREE.SRGBColorSpace;const f=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0,2.2),new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.35,side:THREE.DoubleSide,color:0x9aa0a6}));f.position.set((x0+x1)/2,1.3,27);scene.add(f)};fenceM(-38,30);
   
-  addSolid(-38,0,26.95,-37,2.2,27.05);addSolid(-31,0,26.95,31,2.2,27.05);addSolid(37,0,26.95,38,2.2,27.05);
+  addSolid(-38,0,26.95,30,2.2,27.05);
   const postG=new THREE.BoxGeometry(.14,2.5,.14),posts=new THREE.InstancedMesh(postG,matConcDark,26);
-  for(let i=0;i<26;i++){const px=-37.5+i*3;mtx.makeTranslation(px,((px>31&&px<37)||(px<-31&&px>-37))?-50:1.25,27);posts.setMatrixAt(i,mtx)}posts.castShadow=true;scene.add(posts);
-  box(23,3,.22,matConc,-48.5,0,30.1,{solid:true});box(62,3,.22,matConc,0,0,30.1,{solid:true});box(23,3,.22,matConc,48.5,0,30.1,{solid:true});
-  for(let i=-19;i<=19;i++){if(Math.abs(i*3)>30.5&&Math.abs(i*3)<37.5)continue;box(.4,3.25,.4,matConcDark,i*3,0,30.1,{cast:true})}
+  for(let i=0;i<26;i++){const px=-37.5+i*3;mtx.makeTranslation(px,px>30?-50:1.25,27);posts.setMatrixAt(i,mtx)}posts.castShadow=true;scene.add(posts);
+  box(90,3,.22,matConc,-15,0,30.1,{solid:true});
+  for(let i=-19;i<=19;i++){if(i*3>=30&&i*3<60)continue;box(.4,3.25,.4,matConcDark,i*3,0,30.1,{cast:true})}
 
   /* Lamps */
   for(let i=1;i<7;i++)makeLamp(-31.5+9*i,17.5,-1,true);
@@ -677,7 +678,7 @@ function build(){
     addL(TXc,Y4+2.3,TZc,1,16);addL(-26,Y4+2.5,-33,1,14);addL(cx,2*FH+1,-34,1,16);
   }
   let bx=-84,bi=0;
-  const gaps=[[-38,-30],[30,38]]; /* hier laufen die Straßen der Übergänge nach Westen weiter */
+  const gaps=[[-61,-30]]; /* hier laufen die Straßen der Übergänge nach Westen weiter */
   const mixHex=(a,b,t)=>{const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16),m=sh=>Math.round(((A>>sh)&255)*(1-t)+((B>>sh)&255)*t);return `rgb(${m(16)},${m(8)},${m(0)})`};
   const sideMats=wallCols.map(c=>{const n=parseInt(c.slice(1),16);return new THREE.MeshStandardMaterial({map:TX(concreteCanvas(256,512,[((n>>16)&255)*.92|0,((n>>8)&255)*.92|0,(n&255)*.92|0])),roughness:1})});
   while(bx<84){
@@ -959,7 +960,7 @@ const keys={},joy={x:0,y:0};
 let active=false,binoc=false,zoomHold=false,fovT=72;
 function blocked(x,z,y){for(const b of solids){if(!b.on)continue;if(x+RAD>b.x0&&x-RAD<b.x1&&z+RAD>b.z0&&z-RAD<b.z1&&b.y1>y+STEP&&b.y0<y+PH_)return true}return false}
 function groundAt(x,z,y){let g=0;for(const b of solids){if(!b.on)continue;if(x>b.x0-.2&&x<b.x1+.2&&z>b.z0-.2&&z<b.z1+.2&&b.y1<=y+STEP+.001&&b.y1>g)g=b.y1}return g}
-function surface(){const X=-P.x,Z=ZC-P.z;if(P.y<.5&&Math.abs(X)>30.8&&Math.abs(X)<37.2&&Z>-26&&Z<66)return'hard';if(P.y>.5)return(X>5&&Z<-1&&Z>-4.5)?'wood':'hard';if(Z<-12||P.z<-12)return'hard';if(Z>19&&Z<23.5)return'hard';return'soft'}
+function surface(){const X=-P.x,Z=ZC-P.z;if(P.y<.5&&X>30&&X<50&&Z>-36&&Z<77)return'hard';if(P.y>.5)return(X>5&&Z<-1&&Z>-4.5)?'wood':'hard';if(Z<-12||P.z<-12)return'hard';if(Z>19&&Z<23.5)return'hard';return'soft'}
 function updatePlayer(dt){
   if(climb.on){climbUpdate(dt);return}
   const sp=keys.ShiftLeft||keys.ShiftRight?5.4:3;
@@ -1019,7 +1020,7 @@ addEventListener('mouseup',e=>{if(e.button===0)spraying=false;if(e.button===2)zo
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('wheel',e=>{if(!active&&mode!=='tour')return;if(mode==='tour'){tourSpeed=Math.max(3,Math.min(45,tourSpeed*(e.deltaY<0?1.12:.89)));toast('Fluggeschwindigkeit '+tourSpeed.toFixed(0)+' m/s');return}if(!active)return;brush=Math.max(.4,Math.min(3,brush*(e.deltaY<0?1.12:.89)))},{passive:true});
 document.addEventListener('pointerlockchange',()=>{active=document.pointerLockElement===renderer.domElement;$('start').classList.toggle('hidden',active);if(!active){spraying=false;zoomHold=false}});
-$('go').addEventListener('click',()=>{initAudio();toast('Weg zum Wachturm: am rechten Mauerende durch den Grenzübergang – am Kontrollhäuschen E drücken (Ausweis vorzeigen)',8);if(isTouch){active=true;$('start').classList.add('hidden')}else{try{const r=renderer.domElement.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}});
+$('go').addEventListener('click',()=>{initAudio();toast('Grenzübergang Bornholmer Straße: am Ende der Mauer – bei einem Grenzer E drücken (Ausweis vorzeigen)',8);if(isTouch){active=true;$('start').classList.add('hidden')}else{try{const r=renderer.domElement.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth*PR,innerHeight*PR)});
 
 if(isTouch){
@@ -1028,7 +1029,7 @@ if(isTouch){
   addEventListener('touchstart',e=>{for(const t of e.changedTouches){if(t.target.closest('.b'))continue;if(t.clientX<innerWidth*.4&&joyId===null){joyId=t.identifier}else if(lookId===null){lookId=t.identifier;lx=t.clientX;ly=t.clientY}}},{passive:true});
   addEventListener('touchmove',e=>{for(const t of e.changedTouches){if(t.identifier===joyId){const r=jb.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=(t.clientX-cx)/50,dy=(t.clientY-cy)/50;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}joy.x=dx;joy.y=dy;jk.style.transform=`translate(${dx*40}px,${dy*40}px)`}else if(t.identifier===lookId){P.yaw-=(t.clientX-lx)*.005;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-(t.clientY-ly)*.005));lx=t.clientX;ly=t.clientY}}},{passive:true});
   addEventListener('touchend',e=>{for(const t of e.changedTouches){if(t.identifier===joyId){joyId=null;joy.x=joy.y=0;jk.style.transform=''}if(t.identifier===lookId)lookId=null}},{passive:true});
-  $('bE').addEventListener('touchstart',e=>{e.preventDefault();doInteract()});
+  $('bE').addEventListener('touchstart',e=>{e.preventDefault();if(mode==='drive')exitApc();else doInteract()});
   $('bJ').addEventListener('touchstart',e=>{e.preventDefault();keys.Space=true});$('bJ').addEventListener('touchend',()=>keys.Space=false);
   $('bS').addEventListener('touchstart',e=>{e.preventDefault();spraying=true});$('bS').addEventListener('touchend',()=>spraying=false);
   $('bT').addEventListener('touchstart',e=>{e.preventDefault();cyclePreset()});$('bV').addEventListener('touchstart',e=>{e.preventDefault();toggleTour()});$('bF').addEventListener('touchstart',e=>{e.preventDefault();toggleFly()});
@@ -1038,8 +1039,10 @@ if(isTouch){
 let mode='walk',flyK=0,tourCurve=null,tourLen=1,tourU=0,tourSpeed=10,saved=null,tourPrev='walk';
 const tv1=new THREE.Vector3(),tv2=new THREE.Vector3(),tv3=new THREE.Vector3(),TOWERP=new THREE.Vector3(0,8.5,ZC-14),tmpCam=new THREE.PerspectiveCamera();
 const smooth3=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
-const crossing={open:false,k:0,timer:0,checking:false,arms:[],leaves:[],armSolids:[],gateSolids:[],red:null,green:null,guard:null,boothLight:null};
-const crossing2={open:false,k:0,timer:0,checking:false,arms:[],leaves:[],armSolids:[],gateSolids:[],guard:null,turret:null};
+const mkLane=name=>({name,open:false,k:0,timer:0,checking:false,arms:[],leaves:[],armSolids:[],gateSolids:[],red:null,green:null});
+/* W = Fahrspur Richtung West-Berlin, O = Fahrspur Richtung Ost-Berlin, F = Fußgänger */
+const crossing={lanes:{W:mkLane('Spur Richtung West'),O:mkLane('Spur Richtung Ost'),F:mkLane('Fußgängerweg')},guards:[],boothLight:null};
+let standTur=null;const BZ=[-40,8,18]; /* Schlagbäume (Welt-z) */
 const apcS={g:null,tur:null,muz:null,solid:null,I:null,v:0,h:Math.PI/2,x:-35.4,z:12.5,cd:0,used:false};
 let patrol=null;
 
@@ -1128,144 +1131,193 @@ function makeGuard(){
 function boxUV(g,w,h,d,ud){if(!ud||!ud.cols)return;const uv=g.attributes.uv;for(const i of[0,1,4,5]){const fw=i<2?d:w,su=Math.max(1,Math.round(fw/3))/ud.cols,sv=h/(ud.fl*3.2);for(let k=i*4;k<i*4+4;k++)uv.setXY(k,uv.getX(k)*su,uv.getY(k)*sv)}}
 function faceBox(x,z,w,h,d,idx,fm,sm,rm){const wm=fm.userData&&fm.userData.cols?fm:sm;const mats=[wm,wm,rm,wm,wm,wm];mats[idx]=fm;const gg=new THREE.BoxGeometry(w,h,d);boxUV(gg,w,h,d,fm.userData);const m=new THREE.Mesh(gg,mats);m.position.set(x,h/2,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
 
-function doPassCheck(c=crossing){
+function doPassCheck(id='F'){
+  const c=crossing.lanes[id];
   if(c.open){toast('„Weiter. Nicht stehenbleiben!“');return}
   if(c.checking)return;
   c.checking=true;
   toast('Grenzer: „Ausweis und Reisepapiere bitte.“',2.6);tone(300,.12,'square',.08);
   setTimeout(()=>{toast('Die Papiere werden geprüft …',1.8);tone(160,.08,'square',.14)},2000);
   setTimeout(()=>{tone(110,.1,'square',.22);setTimeout(()=>tone(95,.1,'square',.22),180);toast('Stempel – „Passieren. Weiterfahren, nicht stehenbleiben.“',2.2)},3800);
-  setTimeout(()=>{c.open=true;c.timer=25;c.checking=false;toast('Schlagbaum und Tor öffnen sich',2.4);tone(80,1.4,'sawtooth',.07)},5600);
+  setTimeout(()=>{c.open=true;c.timer=25;c.checking=false;toast('Schranke und Tor öffnen sich: '+c.name,2.4);tone(80,1.4,'sawtooth',.07)},5600);
 }
 
+/* ===== Grenzübergangsstelle „Bornholmer Straße“ – ein Übergang für KFZ und Fußgänger (ohne Brücke), Weltkoordinaten ===== */
+function brickCanvas(){const c=mkC(256,256),g=c.getContext('2d');g.fillStyle='#8a817a';g.fillRect(0,0,256,256);for(let r=0;r<16;r++)for(let k=-1;k<8;k++){g.fillStyle=`rgb(${R(105,135)|0},${R(62,78)|0},${R(50,62)|0})`;g.fillRect(k*36+(r%2)*18+2,r*16+2,32,12)}noiseFill(g,256,256,18);return c}
 function buildCrossing(){
-  INST=true;
-  const ac=asphaltCanvas();
-  const road=new THREE.Mesh(new THREE.PlaneGeometry(6.4,92),new THREE.MeshStandardMaterial({map:TX(ac,1,11.5),bumpMap:TX(ac,1,11.5,false),bumpScale:.8,roughness:.88}));
-  road.rotation.x=-Math.PI/2;road.position.set(34,.04,20);road.receiveShadow=true;scene.add(road);
-  groundPlane(paveCanvas(),2,26,30.8,30.6,66,.02,.9);groundPlane(paveCanvas(),2,37.2,42,30.6,66,.02,.9);
-  // Haltelinien
+  INST=false;XR=null;
+  const W=ZC; /* z der Grenzmauer */
+  const mat=(o)=>new THREE.MeshStandardMaterial(o);
+  const white=mat({color:0xf4f2ea,roughness:.9,emissive:0x2a2926}),black=mat({color:0x1b1b1b,roughness:.8});
+  const plaster=mat({color:0xbdb8ab,roughness:1,map:TX(cConc,1,2),bumpMap:TX(cConc,1,2,false),bumpScale:2});
+  const brick=mat({map:TX(brickCanvas(),1.4,1),roughness:.95});
+  const roofD=mat({color:0x4b4d4d,roughness:.85}),vault=mat({color:0xd9d8d0,roughness:.6,metalness:.2,side:THREE.DoubleSide});
+  const mesh=(geo,m,x,y,z,cast=true)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;scene.add(o);return o};
+  const sgn=(c,x,y,z,ry,w,h)=>{const o=mesh(new THREE.PlaneGeometry(w,h),mat({map:TX(c),roughness:.6}),x,y,z,false);o.rotation.y=ry;return o};
+
+  /* ----- Boden: Kopfsteinpflaster-Fahrbahn, Gehweg, Vorfeld ----- */
+  groundPlane(concreteCanvas(512,512,[148,146,140]),5,-60,-30,-46,W,.026,.95);
+  groundPlane(cobbleCanvas(),3,-43,-31,-46,W,.034,.9);
+  groundPlane(paveCanvas(),2,-49.5,-46.5,-46,W+12,.04,.9);
+  const lane=mat({color:0xe8e6da,roughness:.9});
+  for(let z=-70;z<64;z+=3)if(Math.abs(z-W)>2)mesh(new THREE.BoxGeometry(.14,.012,1.6),lane,-38,.056,z,false);
   const lc=mkC(128,128),lg=lc.getContext('2d');lg.fillStyle='rgba(235,235,225,.92)';lg.fillRect(6,8,116,14);lg.font='700 54px Impact,"Arial Black",sans-serif';lg.textAlign='center';lg.textBaseline='middle';lg.fillText('HALT',64,76);
-  const ltex=TX(lc,1,1);
-  for(const cx of[32,36]){const m=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshStandardMaterial({map:ltex,transparent:true,depthWrite:false,roughness:.9,polygonOffset:true,polygonOffsetFactor:-2}));m.rotation.set(-Math.PI/2,0,Math.PI);m.position.set(cx,.05,-6.8);scene.add(m)}
+  const hm=mat({map:TX(lc,1,1),transparent:true,depthWrite:false,roughness:.9,polygonOffset:true,polygonOffsetFactor:-2});
+  for(const z of[-42,6,16,26])for(const x of[-40.5,-35.5]){const m=mesh(new THREE.PlaneGeometry(2.2,2.2),hm,x,.05,z,false);m.rotation.set(-Math.PI/2,0,Math.PI)}
 
-  // Mauerabschluss, Pylonen, Torsturz
-  boxR(matConc,30,0,-.2,31,3.9,.2,{solid:true});boxR(matConc,37,0,-.2,38,3.9,.2,{solid:true});
-  boxR(matConc,31,3.35,-.2,37,3.9,.2,{});
-  boxR(matConc,38,0,-.14,62,3.6,.14,{solid:true});boxR(matConc,38,0,.14,62,.22,1.14,{});
-  const pg=new THREE.CylinderGeometry(.2,.2,24,16);pg.rotateZ(Math.PI/2);const pm=new THREE.Mesh(pg,matPipe);pm.position.set(50,3.72,0);pm.castShadow=true;scene.add(pm);
-
-  XR=34;
-  // Mittelinsel + Kontrollhäuschen
-  boxR(matConc,33,0,-5.6,35,.22,3.2,{solid:true});
-  const matBooth=new THREE.MeshStandardMaterial({color:0x8d9484,roughness:.8,map:TX(cConc,2,1),bumpMap:TX(cConc,2,1,false),bumpScale:.8});
-  boxR(matBooth,33.1,.22,-2.6,34.9,1.05,1.6,{});boxR(matBooth,32.85,2.35,-3.0,35.15,2.6,2.0,{});
-  addSolid(33.1,.22,-2.6,34.9,2.6,1.6);
-  for(const [x0,x1,z0,z1] of[[33.1,33.16,-2.6,1.6],[34.84,34.9,-2.6,1.6],[33.1,34.9,-2.6,-2.54],[33.1,34.9,1.54,1.6]]){const gl=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,1.3,z1-z0),matGlass);gl.position.set((x0+x1)/2,1.7,(z0+z1)/2);scene.add(gl)}
-  for(const x of[33.1,34.9])for(const z of[-2.6,1.6])boxR(matMetal,x-.06,1.05,z-.06,x+.06,2.35,z+.06,{cast:false});
-  boxR(matWood,33.25,.22,.2,34.75,.95,1.35,{cast:false});
-  const ceil=new THREE.Mesh(new THREE.BoxGeometry(1.4,.05,1.6),eastLampMat);ceil.position.set(34,2.3,-.3);scene.add(ceil);
-  const bl=new THREE.PointLight(0xffe2a8,0,9,2);bl.position.set(34,2.1,-.3);scene.add(bl);crossing.boothLight=bl;
-  const gd=makeGuard();gd.g.position.set(34,.22,-.8);scene.add(gd.g);crossing.guard=gd;
-
-  // Schlagbäume
-  const matStripe=new THREE.MeshStandardMaterial({map:TX(stripeCanvas(),5,1),roughness:.6});
-  const barrier=(px,dir,bz=-4.6,c=crossing,len=2.0)=>{
-    const pv=new THREE.Group();pv.position.set(px,1.0,bz);
-    const arm=new THREE.Mesh(new THREE.BoxGeometry(len,.13,.13),matStripe);arm.position.x=dir*len/2;arm.castShadow=true;pv.add(arm);
-    const cw=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,.3),matBlack);cw.position.x=-dir*.3;pv.add(cw);scene.add(pv);
-    boxR(matConcDark,Math.min(px,px-dir*.4),0,bz-.2,Math.max(px,px-dir*.4),1.1,bz+.2,{solid:true});
-    c.arms.push({pv,dir});
-    c.armSolids.push(addSolid(dir<0?px-len:px,0,bz-.1,dir<0?px:px+len,1.5,bz+.1));
+  /* ----- Grenzmauer mit KFZ-Tor und Fußgängertor ----- */
+  const wallPiece=(x0,x1)=>{boxR(matConc,x0,0,W-.14,x1,3.6,W+.14,{solid:true});const g=new THREE.CylinderGeometry(.2,.2,x1-x0,16);g.rotateZ(Math.PI/2);mesh(g,matPipe,(x0+x1)/2,3.72,W)};
+  wallPiece(-62,-49.5);wallPiece(-46.5,-43);wallPiece(-33,-30);
+  /* die alte zweite Durchfahrt auf der anderen Seite ist zugemauert */
+  wallPiece(30,62);
+  const gm=mat({map:TX(gateCanvas(),1,1),roughness:.5,metalness:.4});
+  const leaf=(hx,dir,lw,id)=>{const lane=crossing.lanes[id];
+    const pv=new THREE.Group();pv.position.set(hx,0,W);
+    const m=new THREE.Mesh(new THREE.BoxGeometry(lw,2.5,.1),gm);m.position.set(dir*lw/2,1.3,0);m.castShadow=true;m.receiveShadow=true;pv.add(m);scene.add(pv);
+    lane.leaves.push({pv,dir});
+    lane.gateSolids.push(addSolid(dir>0?hx:hx-lw,0,W-.12,dir>0?hx+lw:hx,2.5,W+.12));
   };
-  barrier(33,-1);barrier(35,1);barrier(33,-1,4.6);barrier(35,1,4.6);
+  leaf(-43,1,5,'W');leaf(-33,-1,5,'O');leaf(-49.5,1,3,'F');
+  for(const x of[-49.5,-46.5,-43,-33])boxR(matConcDark,x-.18,0,W-.2,x+.18,4.1,W+.2,{solid:false});
 
-  // Tor
-  const gm=new THREE.MeshStandardMaterial({map:TX(gateCanvas(),1,1),roughness:.5,metalness:.4});
-  const leaf=(hx,dir,lz=0,lw=2.0,sw=1,c=crossing)=>{
-    const pv=new THREE.Group();pv.position.set(hx,0,lz);
-    const m=new THREE.Mesh(new THREE.BoxGeometry(lw,2.4,.1),gm);m.position.set(dir*lw/2,1.25,0);m.castShadow=true;m.receiveShadow=true;pv.add(m);scene.add(pv);
-    c.leaves.push({pv,dir:dir*sw});
-    c.gateSolids.push(addSolid(dir>0?hx:hx-lw,0,lz-.12,dir>0?hx+lw:hx,2.4,lz+.12));
-    boxR(matMetal,hx-.12,0,-.12,hx+.12,2.9,.12,{});
+  /* ----- Seitenmauern (weiß) rund um die Anlage ----- */
+  for(const x of[-60,-30.2]){boxR(white,x-.12,0,-46,x+.12,3.2,W,{solid:true});for(let z=-46;z<=W;z+=4)boxR(matConcDark,x-.18,0,z-.12,x+.18,3.35,z+.12,{cast:false})}
+
+  /* ----- Schlagbäume, rot-weiß mit Gegengewicht ----- */
+  const matStripe=mat({map:TX(stripeCanvas(),3,1),roughness:.6});
+  const barrier=(px,dir,bz,len,id)=>{const lane=crossing.lanes[id];
+    const pv=new THREE.Group();pv.position.set(px,1.05,bz);
+    const arm=new THREE.Mesh(new THREE.BoxGeometry(len,.16,.14),matStripe);arm.position.x=dir*len/2;arm.castShadow=true;pv.add(arm);scene.add(pv);
+    const cw=new THREE.Mesh(new THREE.BoxGeometry(.55,.36,.4),matMetal);cw.position.x=-dir*.15;pv.add(cw);
+    boxR(white,px-.3,0,bz-.35,px+.3,.9,bz+.35,{solid:true});
+    lane.arms.push({pv,dir});
+    lane.armSolids.push(addSolid(dir<0?px-len:px,0,bz-.1,dir<0?px:px+len,1.5,bz+.1));
   };
-  leaf(31,1,-.3,2,-1);leaf(37,-1,-.3,2,-1);leaf(31,1,.3);leaf(37,-1,.3);
+  for(const bz of BZ){barrier(-43,1,bz,5,'W');barrier(-33,-1,bz,5,'O')}
+  barrier(-49.4,1,18,2.85,'F');
 
-  // Zickzack-Sperren
-  [[-14,31,35.2],[-11,32.8,37],[-8.5,31,35.2]].forEach(a=>{boxR(matConc,a[1],0,a[0]-.4,a[2],.95,a[0]+.4,{solid:true});boxR(matStripe,a[1],.95,a[0]-.4,a[2],1.02,a[0]+.4,{cast:false})});
+  /* ----- weiße Sperrblöcke mit schwarzem Streifen ----- */
+  const block=(x,z,w=1.5,h=1.25,d=1.0)=>{boxR(white,x-w/2,0,z-d/2,x+w/2,h*.68,z+d/2,{solid:true});boxR(white,x-w/2+.08,h*.68,z-d/2+.08,x+w/2-.08,h,z+d/2-.08,{});for(const s of[-1,1])boxR(black,x+w*.3,0,z+s*d/2-.02,x+w*.3+.12,h*.68,z+s*d/2+.02,{cast:false})};
+  block(-43.9,24,1);block(-32.2,13,.9);block(-43.9,2,1);block(-32.2,-6,.9);block(-43.9,-33,1);block(-32.2,-37,.9);
+  block(-44,35,1);block(-32,35.5,.9);
 
-  // Ampeln
-  const redM=new THREE.MeshStandardMaterial({color:0x300000,emissive:0xff1c14,emissiveIntensity:3}),grnM=new THREE.MeshStandardMaterial({color:0x002a10,emissive:0x1cff5a,emissiveIntensity:.1});
-  crossing.red=redM;crossing.green=grnM;
-  for(const x of[30.45,37.55]){
-    box(.12,2.6,.12,matMetal,x,0,-6.4,{});box(.34,.84,.22,matBlack,x,2.0,-6.4,{});
-    const r=new THREE.Mesh(new THREE.SphereGeometry(.1,10,8),redM);r.position.set(x,2.62,-6.52);scene.add(r);
-    const g2=new THREE.Mesh(new THREE.SphereGeometry(.1,10,8),grnM);g2.position.set(x,2.28,-6.52);scene.add(g2);
+  /* ----- erhöhte Kontrollkanzel auf Klinkersockel (Mittelinsel) ----- */
+  boxR(matConc,-46.4,0,13.5,-43.2,.18,27,{solid:true});
+  boxR(brick,-46.2,0,20,-43.4,2.05,23.4,{solid:true});
+  const cabM=mat({color:0xa9a89d,roughness:.8});
+  boxR(cabM,-46.3,2.05,19.9,-43.3,2.6,23.5,{});
+  for(const x of[-46.25,-44.8,-43.35])for(const z of[19.95,21.7,23.45])if(x!==-44.8||z!==21.7)boxR(matMetal,x-.06,2.6,z-.06,x+.06,3.85,z+.06,{cast:false});
+  for(const [x0,x1,z0,z1] of[[-46.26,-46.22,19.95,23.45],[-43.38,-43.34,19.95,23.45],[-46.25,-43.35,19.93,19.97],[-46.25,-43.35,23.43,23.47]])mesh(new THREE.BoxGeometry(x1-x0,1.25,z1-z0),matGlass,(x0+x1)/2,3.22,(z0+z1)/2,false);
+  boxR(cabM,-46.3,3.85,19.9,-43.3,4.1,23.5,{});
+  boxR(roofD,-46.9,4.1,19.3,-42.7,4.35,24.1,{});
+  for(let x=-46.8;x<-42.8;x+=.42)boxR(matMetal,x,4.02,19.28,x+.12,4.4,24.12,{cast:false});
+  const ceil=mesh(new THREE.BoxGeometry(1.8,.05,2),eastLampMat,-44.8,3.82,21.7,false);
+  const bl=new THREE.PointLight(0xffe2a8,0,9,2);bl.position.set(-44.8,3.5,21.7);scene.add(bl);crossing.boothLight=bl;
+  const gd=makeGuard();gd.g.position.set(-44.8,2.6,21.5);scene.add(gd.g);crossing.guards.push(gd);
+  /* Gittermast mit Kamerakorb auf dem Dach */
+  for(const [dx,dz] of[[-.25,-.25],[.25,-.25],[-.25,.25],[.25,.25]])boxR(matMetal,-45.6+dx-.03,4.35,22.6+dz-.03,-45.6+dx+.03,6.9,22.6+dz+.03,{cast:false});
+  for(const y of[4.9,5.5,6.1,6.9])boxR(matMetal,-45.9,y,22.3,-45.3,y+.05,22.9,{cast:false});
+  boxR(matBlack,-45.8,6.95,22.45,-45.4,7.3,22.95,{cast:false});
+  /* Außentreppe mit Geländer */
+  for(let i=0;i<9;i++)boxR(matMetal,-46.1,i*.22,16.4+i*.4,-44.9,i*.22+.06,16.8+i*.4,{cast:true});
+  addSolid(-46.1,0,16.4,-44.9,2,20);
+  for(const x of[-46.12,-44.9]){const r=mesh(new THREE.BoxGeometry(.06,.06,4.1),matMetal,x,2.0,18.2);r.rotation.x=-Math.atan2(2,3.6);for(let i=0;i<9;i+=2)boxR(matMetal,x-.025,i*.22,16.57+i*.4,x+.025,i*.22+1,16.63+i*.4,{cast:false})}
+
+  /* ----- Wachturm am Tor: Putzschaft, Stahltür, verglaste Kanzel ----- */
+  boxR(plaster,-33,0,23.2,-30.4,7,25.8,{solid:true});
+  boxR(matMetal,-33.04,0,24.1,-33,2.1,25,{cast:false});
+  boxR(matConcDark,-33.08,2.15,24,-33,2.28,25.1,{cast:false});
+  boxR(white,-33.14,1.2,23.5,-33,1.55,23.85,{cast:false});
+  boxR(matMetal,-32.95,7,23.25,-30.45,7.35,25.75,{});
+  for(const x of[-32.95,-31.7,-30.45])for(const z of[23.25,24.5,25.75])if(x!==-31.7||z!==24.5)boxR(white,x-.07,7.35,z-.07,x+.07,8.5,z+.07,{cast:false});
+  for(const [x0,x1,z0,z1] of[[-32.95,-32.91,23.25,25.75],[-30.49,-30.45,23.25,25.75],[-32.95,-30.45,23.25,23.29],[-32.95,-30.45,25.71,25.75]])mesh(new THREE.BoxGeometry(x1-x0,1.15,z1-z0),matGlass,(x0+x1)/2,7.92,(z0+z1)/2,false);
+  boxR(roofD,-33.4,8.5,22.8,-30.1,8.85,26.2,{});
+  const tg=makeGuard();tg.g.position.set(-31.7,7.35,24.5);scene.add(tg.g);crossing.guards.push(tg);
+
+  /* ----- Abfertigungsbaracken mit Satteldach ----- */
+  const smA=mat({color:0xb5b1a5,roughness:1});
+  const barrack=(x0,x1,z0,z1,seed)=>{
+    const f=facade({floors:1,cols:6,wall:'#c4c0b1',frame:'#6b6a64',litP:.75,kind:'platte',seed});
+    const b=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,2.9,z1-z0),[f,f,smA,smA,smA,smA]);b.position.set((x0+x1)/2,1.45,(z0+z1)/2);b.castShadow=true;b.receiveShadow=true;scene.add(b);
+    const w=(x1-x0)/2+.35,sh=new THREE.Shape();sh.moveTo(-w,0);sh.lineTo(w,0);sh.lineTo(0,1.35);sh.closePath();
+    mesh(new THREE.ExtrudeGeometry(sh,{depth:z1-z0+.6,bevelEnabled:false}),roofD,(x0+x1)/2,2.9,z0-.3);
+    addSolid(x0,0,z0,x1,4,z1);
+  };
+  barrack(-57.5,-52,-19,-2,611);barrack(-57.5,-52,2,20,612);
+  sgn(signCanvas(1024,140,'#24402c','#f1f1ea',[{t:'ZOLL · PASSKONTROLLE',s:84,y:72,w:700}]),-51.9,2.45,11,Math.PI/2,7,.8);
+
+  /* ----- KFZ-Kontrollboxen: Reihe gewölbter Dächer ----- */
+  for(let i=0;i<5;i++){
+    const x=-57.8+i*1.95;
+    const g=new THREE.CylinderGeometry(.95,.95,11,14,1,true,Math.PI/2,Math.PI);g.rotateX(Math.PI/2);
+    mesh(g,vault,x,2.4,-33);
+    for(const z of[-38.3,-27.7])for(const dx of[-.9,.9])boxR(matMetal,x+dx-.05,0,z-.05,x+dx+.05,2.4,z+.05,{solid:true});
   }
+  /* abgestellte Autos in den Boxen */
+  [[-57.8,0x7f9bb0],[-53.9,0xb9a77c],[-50,0x8a3b32]].forEach(([x,col])=>{const p=mat({color:col,roughness:.4,metalness:.3});
+    mesh(new RoundedBoxGeometry(1.5,.6,3.3,3,.12),p,x,.65,-33);mesh(new RoundedBoxGeometry(1.35,.55,1.7,3,.14),p,x,1.18,-32.8);
+    for(const dx of[-.7,.7])for(const dz of[-1.05,1.05]){const w=mesh(new THREE.CylinderGeometry(.3,.3,.2,14),matBlack,x+dx,.3,-33+dz);w.rotation.z=Math.PI/2}
+    addSolid(x-.8,0,-34.7,x+.8,1.5,-31.3)});
 
-  // Schilderbrücke
-  for(const x of[30.5,37.5]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.11,.13,5.9,10),matMetal);p.position.set(x,2.95,-17);p.castShadow=true;scene.add(p)}
-  addSolid(30.39,0,-17.12,30.61,6,-16.88);addSolid(37.39,0,-17.12,37.61,6,-16.88);
-  boxR(matMetal,30.4,4.35,-17.1,37.6,5.95,-16.9,{});
-  const sgn=(c,z,ry,w,h,x,y)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:TX(c),roughness:.6}));m.position.set(x,y,z);m.rotation.y=ry;scene.add(m);return m};
-  sgn(signCanvas(1024,220,'#efece0','#14171a',[{t:'GRENZÜBERGANGSSTELLE',s:74,y:80,w:700},{t:'HALT! Passkontrolle · Papiere bereithalten',s:48,y:170,w:600}],'#a8261c'),-17.115,Math.PI,7,1.5,34,5.15);
-  sgn(signCanvas(1024,220,'#efece0','#14171a',[{t:'GUTE FAHRT',s:92,y:82,w:800},{t:'Sie verlassen die Grenzübergangsstelle',s:48,y:170,w:600}],'#a8261c'),-16.885,0,7,1.5,34,5.15);
-  // Warnschild
-  box(.1,2.4,.1,matMetal,30.45,0,-12.8,{});
-  sgn(signCanvas(220,280,'#f4f2ea','#a8261c',[{t:'HALT!',s:70,y:70,w:900},{t:'Staatsgrenze',s:30,y:132,c:'#14171a'},{t:'Fotografieren',s:24,y:182,c:'#14171a',w:600},{t:'verboten',s:24,y:212,c:'#14171a',w:600}]),-12.86,Math.PI,1.1,1.4,30.45,2.0);
+  /* ----- Geländer zwischen Gehweg und Fahrbahn ----- */
+  const rail=(x,z0,z1)=>{for(const y of[.6,1.05])boxR(matMetal,x-.03,y,z0,x+.03,y+.06,z1,{cast:false});for(let z=z0;z<=z1+.01;z+=2)boxR(matMetal,x-.04,0,z-.04,x+.04,1.1,z+.04,{cast:false});addSolid(x-.05,0,z0,x+.05,1.3,z1)};
+  rail(-46.3,-22,13.5);rail(-46.3,27,29);
+  /* Gitterzaun westlich der Fahrspuren, mit Durchlass am Eingang */
+  rail(-49.7,-22,13);
 
-  // Abfertigung, Dach
-  const smA=new THREE.MeshStandardMaterial({color:0xaaa79d,roughness:1}),rmA=new THREE.MeshStandardMaterial({color:0x3a3633,roughness:1});
-  faceBox(26.2,12.5,8.4,3.3,9,0,facade({floors:1,cols:6,wall:'#b6b2a4',frame:'#6b6a64',litP:.8,kind:'platte',seed:5}),smA,rmA);
-  addSolid(22,0,8,30.4,3.3,17);
-  boxR(matMetal,30.15,3.3,8.5,30.4,4.3,16.5,{});
-  sgn(signCanvas(1024,140,'#24402c','#f1f1ea',[{t:'ZOLL · PASSKONTROLLE',s:84,y:72,w:700}]),12.5,Math.PI/2,7.9,1.0,30.42,3.8);
-  boxR(matConcDark,28.2,4.2,5.2,39.8,4.5,16.4,{});
-  for(const x of[30.5,37.15])for(const z of[5.6,15.6])boxR(matConc,x,0,z,x+.35,4.2,z+.35,{solid:true});
-  boxR(eastLampMat,31.5,4.16,8,32.5,4.2,13,{cast:false});boxR(eastLampMat,35.5,4.16,8,36.5,4.2,13,{cast:false});
+  /* ----- Ampeln und rundes Verkehrsschild ----- */
+  for(const id of['W','O','F']){const L=crossing.lanes[id];L.red=mat({color:0x300000,emissive:0xff1c14,emissiveIntensity:3});L.green=mat({color:0x002a10,emissive:0x1cff5a,emissiveIntensity:.1})}
+  for(const [x,z] of[[-43.6,15],[-32.6,17],[-43.6,-41],[-32.6,-41]]){
+    const{red:redM,green:grnM}=crossing.lanes[x<-38?'W':'O'];
+    box(.16,2.7,.16,matMetal,x,0,z,{});box(.42,.86,.3,matBlack,x,2.35,z,{});
+    for(const s of[-1,1]){mesh(new THREE.SphereGeometry(.11,10,8),redM,x,2.98,z+s*.17,false);mesh(new THREE.SphereGeometry(.11,10,8),grnM,x,2.62,z+s*.17,false)}
+  }
+  box(.09,2.3,.09,matMetal,-43.5,0,13.9,{});
+  const disc=mesh(new THREE.CylinderGeometry(.55,.55,.05,24),white,-43.5,2.3,13.84);disc.rotation.x=Math.PI/2;
+  const sc=mkC(256,256),sg=sc.getContext('2d');sg.fillStyle='#f4f2ea';sg.fillRect(0,0,256,256);sg.strokeStyle='#b3251c';sg.lineWidth=30;sg.beginPath();sg.arc(128,128,108,0,6.3);sg.stroke();sg.fillStyle='#111';sg.font='800 96px Arial';sg.textAlign='center';sg.textBaseline='middle';sg.fillText('10',128,134);
+  const face=mesh(new THREE.CircleGeometry(.54,24),mat({map:TX(sc),roughness:.6}),-43.5,2.3,13.8,false);face.rotation.y=Math.PI;
 
-  XR=null;
-  // Straßenlampen
-  const roadLamp=(x,z,dx,east)=>{
-    const mat=east?eastLampMat:westLampMat;
-    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,7,8),matMetal);pole.position.set(x,3.5,z);pole.castShadow=true;scene.add(pole);
-    const arm=new THREE.Mesh(new THREE.BoxGeometry(1.9,.09,.09),matMetal);arm.position.set(x+dx*.9,6.95,z);scene.add(arm);
-    const head=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.55,4,8),mat);head.rotation.z=Math.PI/2;head.position.set(x+dx*1.7,6.85,z);scene.add(head);
-    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:east?0xd8ffe8:0xffb35c,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+  /* ----- Schilder ----- */
+  for(const x of[-43.4,-32.6])box(.18,5,.18,matMetal,x,0,-44,{solid:true});
+  boxR(matMetal,-43.4,4.1,-44.08,-32.6,5.5,-43.92,{});
+  sgn(signCanvas(1024,160,'#efece0','#14171a',[{t:'GRENZÜBERGANGSSTELLE',s:58,y:55,w:700},{t:'BORNHOLMER STRASSE',s:64,y:118,w:800}],'#a8261c'),-38,4.8,-44.09,Math.PI,9,1.4);
+  sgn(signCanvas(1024,160,'#efece0','#14171a',[{t:'GUTE FAHRT',s:88,y:84,w:800}],'#a8261c'),-38,4.8,-43.91,0,9,1.4);
+  box(.1,2.6,.1,matMetal,-50.6,0,W+6,{});
+  sgn(signCanvas(512,384,'#f4f2ea','#14171a',[{t:'ACHTUNG!',s:76,y:80,w:900,c:'#a8261c'},{t:'Sie verlassen jetzt',s:46,y:170,w:700},{t:'WEST-BERLIN',s:66,y:250,w:900}]),-50.6,2.6,W+6.07,0,2.4,1.8);
+  box(.1,2.4,.1,matMetal,-46,0,-24,{});
+  sgn(signCanvas(400,200,'#24402c','#f1f1ea',[{t:'FUSSGÄNGER',s:52,y:70,w:800},{t:'Passkontrolle →',s:36,y:140,w:600}]),-46,2.3,-24.06,Math.PI,1.8,.9);
+
+  /* ----- Peitschenmasten ----- */
+  const roadLamp=(x,z,dx)=>{
+    const pole=mesh(new THREE.CylinderGeometry(.07,.11,7,8),matMetal,x,3.5,z);
+    const arm=mesh(new THREE.TorusGeometry(1.5,.05,6,14,Math.PI/2),matMetal,x+dx*1.5,7,z,false);arm.rotation.y=dx>0?Math.PI:0;arm.position.y=7;
+    const head=mesh(new THREE.CapsuleGeometry(.13,.55,4,8),eastLampMat,x+dx*1.8,8.45,z,false);head.rotation.z=Math.PI/2;
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xd8ffe8,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
     sp.scale.setScalar(4.5);sp.position.copy(head.position);scene.add(sp);glowSprites.push(sp);
-    lamps.push({p:new THREE.Vector3(x+dx*1.7,6.6,z),col:new THREE.Color(east?0xd8ffe8:0xffc27a)});
+    lamps.push({p:new THREE.Vector3(x+dx*1.8,8.2,z),col:new THREE.Color(0xd8ffe8)});
     addSolid(x-.15,0,z-.15,x+.15,7,z+.15);
   };
-  roadLamp(30.6,-24,1,false);roadLamp(37.4,-20,-1,false);
-  roadLamp(30.6,22,1,true);roadLamp(37.4,33,-1,true);roadLamp(30.6,42,1,true);roadLamp(37.4,52,-1,true);roadLamp(30.6,60,1,true);
+  for(const z of[-30,-12,6])roadLamp(-43.5,z,1);
+  for(const z of[-21,-3,15])roadLamp(-31,z,-1);
+  roadLamp(-58.5,-22,1);roadLamp(-58.5,22,1);roadLamp(-43.5,W+9,1);
 
-  INST=false;
+  /* ----- Grenzer und Kontrollposten ----- */
+  const post=(x,z,ry)=>{const g=makeGuard();g.g.position.set(x,0,z);g.g.rotation.y=ry;scene.add(g.g);crossing.guards.push(g)};
+  post(-45,14.6,Math.PI);post(-32.3,19.5,-Math.PI/2);post(-48,28.4,Math.PI);
+  const F=crossing.lanes.F;
+  const lab=()=>F.open?'Mit dem Grenzer sprechen':F.checking?'Papiere werden geprüft …':'Ausweis und Papiere vorzeigen';
+  const stop=(x,z,label)=>interactables.push({p:new THREE.Vector3(x,1.5,z),r:3.3,label:label||lab,act:()=>doPassCheck()});
+  stop(-45,14.6);stop(-48,17.4);stop(-32.3,19.5);stop(-48,28.4);
+  stop(-44.8,W+1.2,()=>F.open?'Mit dem Grenzer sprechen':F.checking?'Papiere werden geprüft …':'Am Tor beim Posten melden');
+
+
   INST=true;
   // Streife auf dem Kolonnenweg
   const pt=makeGuard();scene.add(pt.g);patrol=Object.assign(pt,{dir:1,t:0,pause:0,x:-24});
   const pI={p:new THREE.Vector3(),r:3.2,label:()=>'Grenzer ansprechen',act(){toast(['„Weitergehen! Sperrgebiet.“','„Hier gibt es nichts zu sehen.“','„Bitte entfernen Sie sich vom Grenzstreifen.“'][Math.floor(Math.random()*3)])}};
   interactables.push(pI);patrol.I=pI;
 
-  // ===== KFZ-Grenzübergang am linken Mauerende, Panzerspähwagen =====
-  {const c2=crossing2,ac2=asphaltCanvas();
-  const rd=new THREE.Mesh(new THREE.PlaneGeometry(6.4,92),new THREE.MeshStandardMaterial({map:TX(ac2,1,11.5),bumpMap:TX(ac2,1,11.5,false),bumpScale:.8,roughness:.88}));
-  rd.rotation.x=-Math.PI/2;rd.position.set(-34,.04,20);rd.receiveShadow=true;scene.add(rd);
-  boxR(matConc,-31,0,-.2,-30,3.9,.2,{solid:true});boxR(matConc,-38,0,-.2,-37,3.9,.2,{solid:true});boxR(matConc,-37,3.35,-.2,-31,3.9,.2,{});
-  boxR(matConc,-62,0,-.14,-38,3.6,.14,{solid:true});
-  const pg2=new THREE.CylinderGeometry(.2,.2,24,16);pg2.rotateZ(Math.PI/2);const pm2=new THREE.Mesh(pg2,matPipe);pm2.position.set(-50,3.72,0);scene.add(pm2);
-  XR=-34;
-  barrier(-37.3,1,-5.5,c2,6.4);barrier(-37.3,1,5.5,c2,6.4);
-  leaf(-37,1,-.3,3.1,-1,c2);leaf(-31,-1,-.3,3.1,-1,c2);leaf(-37,1,.3,3.1,1,c2);leaf(-31,-1,.3,3.1,1,c2);
-  // Wachhäuschen + Grenzer
-  boxR(matBooth,-29.6,0,-4.6,-27.8,2.4,-2.8,{solid:true});boxR(matConcDark,-29.8,2.4,-4.8,-27.6,2.55,-2.6,{});
-  const g2=makeGuard();g2.g.position.set(-30.4,0,-3.6);g2.g.rotation.y=-Math.PI/2;scene.add(g2.g);c2.guard=g2;
-  const lab2=()=>c2.open?'Mit dem Grenzer sprechen':c2.checking?'Papiere werden geprüft …':'Fahrzeugpapiere vorzeigen';
-  interactables.push({p:new THREE.Vector3(-30.4,1.5,-3.6),r:3.3,label:lab2,act:()=>doPassCheck(c2)});
-  // Schild
-  for(const x of[-37,-31])box(.12,3.4,.12,matMetal,x,0,-9,{solid:true});
-  sgn(signCanvas(1024,220,'#efece0','#14171a',[{t:'KFZ-ABFERTIGUNG',s:84,y:80,w:700},{t:'HALT! Fahrzeugkontrolle',s:48,y:170,w:600}],'#a8261c'),-9.08,Math.PI,6,1.3,-34,3.0);
-  XR=null;
-  roadLamp(-37.4,-20,1,false);roadLamp(-30.6,22,-1,true);roadLamp(-37.4,33,1,true);
+  {
   // Panzerspähwagen
   const apc=new THREE.Group(),olv=new THREE.MeshStandardMaterial({color:0x56633f,roughness:.7,metalness:.15}),olD=new THREE.MeshStandardMaterial({color:0x3d472d,roughness:.8}),tyr=new THREE.MeshStandardMaterial({color:0x121212,roughness:.95});
   const ab=(geo,mat,x,y,z,par=apc)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;par.add(m);return m};
@@ -1280,22 +1332,14 @@ function buildCrossing(){
   ab(new THREE.CylinderGeometry(.06,.06,2.4,8),matBlack,2.1,.3,0,tur).rotation.z=Math.PI/2;
   for(const sx of[-2.1,-.7,.7,2.1])for(const sz of[-1.35,1.35]){ab(new THREE.CylinderGeometry(.55,.55,.5,16),tyr,sx,.55,sz).rotation.x=Math.PI/2;ab(new THREE.CylinderGeometry(.25,.25,.52,10),matMetal,sx,.55,sz).rotation.x=Math.PI/2}
   for(const z of[-.8,.8])ab(new THREE.SphereGeometry(.12,10,8),new THREE.MeshStandardMaterial({color:0xffffee,emissive:0xffffcc,emissiveIntensity:.5}),3.45,1.2,z);
-  apc.position.set(-4.5,0,20.7);apc.rotation.y=0;scene.add(apc);addSolid(-7.4,0,19.3,-1.6,2.2,22.1);c2.turret=tur;const muz=new THREE.Object3D();muz.position.set(3.3,.3,0);tur.add(muz);
+  apc.position.set(-4.5,0,20.7);apc.rotation.y=0;scene.add(apc);addSolid(-7.4,0,19.3,-1.6,2.2,22.1);standTur=tur;const muz=new THREE.Object3D();muz.position.set(3.3,.3,0);tur.add(muz);
   INST=false;
   /* Easter Egg: fahrbarer Panzerspähwagen, versteckt im Hinterhof hinter der westlichen Häuserreihe */
   {const e=apc.clone(true),t2=e.children.find(c=>c.isGroup),m2=new THREE.Object3D();m2.position.set(3.3,.3,0);t2.add(m2);
-   apcS.x=-50;apcS.z=-43.5;apcS.h=0;e.position.set(apcS.x,0,apcS.z);e.rotation.y=apcS.h;scene.add(e);
-   apcS.g=e;apcS.tur=t2;apcS.muz=m2;apcS.solid=addSolid(-52.9,0,-44.9,-47.1,2.2,-42.1);
-   const aI={p:new THREE.Vector3(apcS.x,1.5,apcS.z),r:5.2,label:()=>'Panzerspähwagen besteigen',act:()=>enterApc()};interactables.push(aI);apcS.I=aI}
-  INST=true;
-}
-
-  // Interaktion am Kontrollhäuschen
-  XR=34;
-  const lab=()=>crossing.open?'Mit dem Grenzer sprechen':crossing.checking?'Papiere werden geprüft …':'Ausweis vorzeigen';
-  interactables.push({p:new THREE.Vector3(33.0,1.5,-2.3),r:3.3,label:lab,act:()=>doPassCheck()});
-  interactables.push({p:new THREE.Vector3(35.0,1.5,-2.3),r:3.3,label:lab,act:()=>doPassCheck()});
-  XR=null;
+   apcS.x=50;apcS.z=-43.5;apcS.h=0;e.position.set(apcS.x,0,apcS.z);e.rotation.y=apcS.h;scene.add(e);
+   apcS.g=e;apcS.tur=t2;apcS.muz=m2;apcS.solid=addSolid(47.1,0,-44.9,52.9,2.2,-42.1);
+   const aI={p:new THREE.Vector3(apcS.x,1.5,apcS.z),r:5.2,label:()=>'Panzerspähwagen besteigen',act:()=>enterApc()};interactables.push(aI);apcS.I=aI
+  }}
   INST=false;
 }
 
@@ -1345,7 +1389,10 @@ function updateDrive(dt){
   P.x=a.x;P.z=a.z;P.y=0;P.eye=1.62;
   const cp=Math.cos(P.pitch),dist=9;
   camera.position.set(a.x+Math.sin(P.yaw)*cp*dist,Math.max(.7,2.8-Math.sin(P.pitch)*dist),a.z+Math.cos(P.yaw)*cp*dist);camera.rotation.set(P.pitch,P.yaw,0);
-  for(const[c0,cx0]of[[crossing,34],[crossing2,-34]])if(!c0.open&&!c0.checking&&Math.hypot(a.x+cx0,a.z-ZC)<9)doPassCheck(c0);
+  if(a.x>-47&&a.x<-29){const dz=-Math.sin(a.h)*(a.v<0?-1:1),id=dz>.5?'W':dz<-.5?'O':null;
+    if(id&&Math.abs(a.v)>.02&&BZ.concat(ZC).some(z=>{const r=(z-a.z)*(id==='W'?1:-1);return r>0&&r<9})){
+      const L=crossing.lanes[id];
+      if(!L.open&&!L.checking){if((id==='W')===(a.x<-38))doPassCheck(id);else if(toastT<=0)toast('Grenzer: „Rechts fahren!“',2)}}}
   a.cd-=dt;if(spraying&&a.cd<=0){a.cd=1.1;fireShell()}
 }
 function buildFar(){
@@ -1359,13 +1406,13 @@ function buildFar(){
   for(const m of[st,ft,pp]){m.count=n;m.receiveShadow=true;m.castShadow=true;m.frustumCulled=false;scene.add(m)}
   for(const[a,b]of[[62,L],[-L,-62]]){addSolid(a,0,-.14,b,3.55,.14);addSolid(a,0,.14,b,.22,1.14)}
   for(const[a,b]of[[60,L],[-L,-60]])box(b-a,3,.22,matConc,(a+b)/2,0,30.1,{solid:true});
-  for(const[a,b]of[[38,L],[-L,-38]]){const t=TX(fenceCanvas(),160*(b-a)/76,18,false);t.colorSpace=THREE.SRGBColorSpace;const f=new THREE.Mesh(new THREE.PlaneGeometry(b-a,2.2),new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.35,side:THREE.DoubleSide,color:0x9aa0a6}));f.position.set((a+b)/2,1.3,27);scene.add(f);addSolid(a,0,26.95,b,2.2,27.05)}
+  for(const[a,b]of[[60,L],[-L,-38]]){const t=TX(fenceCanvas(),160*(b-a)/76,18,false);t.colorSpace=THREE.SRGBColorSpace;const f=new THREE.Mesh(new THREE.PlaneGeometry(b-a,2.2),new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.35,side:THREE.DoubleSide,color:0x9aa0a6}));f.position.set((a+b)/2,1.3,27);scene.add(f);addSolid(a,0,26.95,b,2.2,27.05)}
   // Pfosten der Hinterlandmauer und Fahrzeugsperren über die ganze Länge fortsetzen
   {const pl=[];for(let i=20;i*3<L;i++)pl.push(i*3,-i*3);
    const pm3=new THREE.InstancedMesh(new THREE.BoxGeometry(.4,3.25,.4),matConcDark,pl.length);
    pl.forEach((x,i)=>{m4.makeTranslation(x,1.625,30.1);pm3.setMatrixAt(i,m4)});
    const hl=[],ax=new THREE.Vector3(1,1,1).normalize(),qd=new THREE.Quaternion().setFromUnitVectors(ax,new THREE.Vector3(0,1,0)),wz=ZC-6.5;
-   for(let k=-282;k<=300;k++){const x=-31+k*3.1;if((k>=0&&k<20)||Math.abs(x)>L||Math.abs(Math.abs(x)-34)<4)continue;
+   for(let k=-282;k<=300;k++){const x=-31+k*3.1;if((k>=0&&k<20)||Math.abs(x)>L||(x>29&&x<61))continue;
      if(solids.some(b=>b.on&&b.y0<1&&b.x1>-x-.6&&b.x0<-x+.6&&b.z1>wz-.6&&b.z0<wz+.6))continue;hl.push(x)}
    const hm3=[[1.5,.12,.12],[.12,1.5,.12],[.12,.12,1.5]].map(d=>new THREE.InstancedMesh(new THREE.BoxGeometry(...d),matMetal,hl.length));
    hl.forEach((x,i)=>{const q=qd.clone().multiply(new THREE.Quaternion().setFromAxisAngle(ax,R(0,6.3)));m4.compose(new THREE.Vector3(x,.52,6.5),q,new THREE.Vector3(1,1,1));hm3.forEach(m=>m.setMatrixAt(i,m4));addSolid(x-.55,0,5.95,x+.55,.95,7.05)});
@@ -1374,11 +1421,8 @@ function buildFar(){
   const sC=sandCanvas(),slC=slabCanvas(),cbC=cobbleCanvas(),pvC=paveCanvas();
   for(const[a,b]of[[80,L],[-L,-80]]){groundPlane(sC,6,a,b,.14,19,.012,.98);groundPlane(slC,2,a,b,19,23.5,.012,.9);groundPlane(cbC,4,a,b,-22,-14,.012,.9);groundPlane(pvC,2,a,b,-14,-12.2,.02,.9);groundPlane(pvC,2,a,b,-23.8,-22,.02,.9);groundPlane(cbC,4,a,b,-34,-28,.012,.9);groundPlane(pvC,2,a,b,33,39,.012,.9)}
   groundPlane(cbC,4,-80,80,-34,-28,.01,.9);groundPlane(pvC,2,-80,80,33,39,.01,.9); // Querstraßen ohne Abbruch durch die Mitte
-  for(const x of[-34,34]){const len=764,ac=asphaltCanvas(),r=new THREE.Mesh(new THREE.PlaneGeometry(6.4,len),new THREE.MeshStandardMaterial({map:TX(ac,1,len/8),roughness:.88}));r.rotation.x=-Math.PI/2;r.position.set(x,.04,166+len/2);r.receiveShadow=true;scene.add(r)} // Straßen nach Ost-Berlin
-  // Straßen der Übergänge weiterführen
-  for(const[cx,zc,len]of[[34,116,100],[-34,116,100],[34,-96,140],[-34,-96,140]]){const ac=asphaltCanvas(),r=new THREE.Mesh(new THREE.PlaneGeometry(6.4,len),new THREE.MeshStandardMaterial({map:TX(ac,1,len/8),roughness:.88}));r.rotation.x=-Math.PI/2;r.position.set(cx,.04,zc);r.receiveShadow=true;scene.add(r)}
-  // Straßen beider Übergänge weiter nach West-Berlin (Welt: x=±34, z=196 bis 900; Koordinaten der gedrehten Anlage)
-  for(const x of[-34,34]){const len=704,ac=asphaltCanvas(),r=new THREE.Mesh(new THREE.PlaneGeometry(6.4,len),new THREE.MeshStandardMaterial({map:TX(ac,1,len/8),roughness:.88}));r.rotation.x=-Math.PI/2;r.position.set(x,.04,ZC-(196+len/2));r.receiveShadow=true;scene.add(r)}
+  // eine durchgehende Straße, so breit wie die Fahrbahn im Übergang (Weltkoordinaten; hier in der gedrehten Anlage: x=37)
+  {const ac=asphaltCanvas();for(const[z0,z1]of[[-900,-46],[ZC,900]]){const len=z1-z0,r=new THREE.Mesh(new THREE.PlaneGeometry(10,len),new THREE.MeshStandardMaterial({map:TX(ac,1,len/16),roughness:.88,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));r.rotation.x=-Math.PI/2;r.position.set(38,.05,ZC-(z0+z1)/2);r.receiveShadow=true;scene.add(r)}}
   // Laternen
   for(let x=-880;x<=880;x+=36){if(Math.abs(x)<80)continue;makeLamp(x,17.5,-1,true);makeLamp(x+18,-12.8,-1,false)}
   INST=false;
@@ -1389,33 +1433,28 @@ function buildFar(){
   const wM=[[4,13,'#c8b79a'],[5,16,'#b9a688'],[6,19,'#cdbfa5'],[5,16,'#a98f78'],[7,22,'#bfb29b']].map(([f,h,w],i)=>mk({floors:f,cols:10,wall:w,frame:'#6f6558',litP:.3,kind:'alt',seed:420+i},h));
   for(const[z,d,idx,fm,sm,clr]of(()=>{const r=[];for(let z=75;z<=450;z+=25)r.push([z,14,5,eM,smA,z<=75?76:40]);for(let z=-46;z>=-450;z-=22)r.push([z,12,4,wM,smW,z>=-68?76:40]);return r})()){
     const bk=fm.map(()=>[]);let x=-890;while(x<890){const w=R(20,40),vi=Math.floor(R(0,fm.length*.999)),h=fm[vi].userData.h*R(.9,1.1);
-      if(x<clr&&x+w>-clr){x=clr+R(2,8);if(x<-clr+w)x=clr;continue}
+      const lo=clr>40?-76:-45,hi=clr>40?76:-29;if(x<hi&&x+w>lo){x=hi+R(2,8);continue}
       const cx=x+w/2;if(Math.abs(cx)<300&&Math.abs(z)<110){faceBox(cx,z,w,h,d,idx,fm[vi],fm[vi],rmA);if(z<0)addSolid(cx-w/2,0,z-d/2,cx+w/2,h,z+d/2)}else{const g=new THREE.BoxGeometry(w,h,d);boxUV(g,w,h,d,fm[vi].userData);g.translate(cx,h/2,z);bk[vi].push(g)}x+=w+R(2,7)}
     for(let i=0;i<fm.length;i++)if(bk[i].length){const mm=new THREE.Mesh(mergeGeometries(bk[i]),fm[i]);mm.frustumCulled=false;scene.add(mm)}}
 }
-function stepGate(c,dt,x0,x1){
+function stepGate(c,dt){
   if(c.open){
-    const LX=-P.x,LZ=ZC-P.z;if((mode==='walk'||mode==='drive')&&LX>x0&&LX<x1&&LZ>-6.5&&LZ<6.5)c.timer=Math.max(c.timer,5);
+    if((mode==='walk'||mode==='drive')&&P.x>-50&&P.x<-30&&P.z>-46&&P.z<38)c.timer=Math.max(c.timer,5);
     c.timer-=dt;
-    if(c.timer<=0){
-      const az=Math.abs(ZC-P.z),stuck=P.y<2.5&&-P.x>x0&&-P.x<x1&&(az<1.6||Math.abs(az-4.6)<1.6||Math.abs(az-5.5)<1.6);
-      if(stuck)c.timer=2;else{c.open=false;toast('Grenzübergang geschlossen');tone(90,.9,'sawtooth',.08)}
-    }
+    if(c.timer<=0){c.open=false;toast(c.name+' wieder geschlossen');tone(90,.9,'sawtooth',.08)}
   }
   c.k=Math.max(0,Math.min(1,c.k+(c.open?1:-1)*dt/2.4));
   const e=c.k*c.k*(3-2*c.k);
   c.arms.forEach(a=>a.pv.rotation.z=a.dir*1.4*e);
-  c.leaves.forEach(l=>l.pv.rotation.y=-l.dir*1.55*e);
+  c.leaves.forEach(l=>l.pv.rotation.y=l.dir*1.55*e);
   c.armSolids.forEach(sl=>sl.on=e<.55);c.gateSolids.forEach(sl=>sl.on=e<.4);
 }
-function turnGuard(gd,cx,dt){const gp=gd.g.position,ex=-P.x-(2*cx-gp.x),ez=ZC-P.z+gp.z;if(mode==='walk'&&Math.hypot(ex,ez)<35){let d=Math.atan2(ex,ez)-Math.PI-gd.g.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));gd.g.rotation.y+=d*Math.min(1,dt*3)}}
+function turnGuard(gd,dt){const gp=gd.g.position,ex=P.x-gp.x,ez=P.z-gp.z;if(mode==='walk'&&Math.hypot(ex,ez)<35){let d=Math.atan2(ex,ez)-gd.g.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));gd.g.rotation.y+=d*Math.min(1,dt*3)}}
 function updateCrossing(dt){
-  const c=crossing;stepGate(c,dt,30.2,37.8);stepGate(crossing2,dt,-37.8,-30.2);
-  updateShells(dt);if(ahDoor.g&&ahDoor.open&&ahDoor.t<1){ahDoor.t=Math.min(1,ahDoor.t+dt*1.1);ahDoor.g.rotation.y=-1.75*(1-Math.pow(1-ahDoor.t,2))}crossing2.turret.rotation.y=Math.sin(T*.25)*.8;if(apcS.I)apcS.I.p.set(apcS.x,1.5,apcS.z);
-  turnGuard(crossing2.guard,-34,dt);
-  c.red.emissiveIntensity=c.open?.1:3;c.green.emissiveIntensity=c.open?3:.1;
+  const c=crossing;Object.values(c.lanes).forEach(L=>{stepGate(L,dt);L.red.emissiveIntensity=L.open?.1:3;L.green.emissiveIntensity=L.open?3:.1});
+  updateShells(dt);if(ahDoor.g&&ahDoor.open&&ahDoor.t<1){ahDoor.t=Math.min(1,ahDoor.t+dt*1.1);ahDoor.g.rotation.y=-1.75*(1-Math.pow(1-ahDoor.t,2))}standTur.rotation.y=Math.sin(T*.25)*.8;if(apcS.I)apcS.I.p.set(apcS.x,1.5,apcS.z);
   c.boothLight.intensity=4+16*S.night;
-  turnGuard(c.guard,34,dt);
+  c.guards.forEach(g=>turnGuard(g,dt));
   const p=patrol;
   if(p.pause>0)p.pause-=dt;else{p.x+=p.dir*1.3*dt;p.t+=dt*5.2;if(p.x>26){p.dir=-1;p.pause=2.5}if(p.x<-26){p.dir=1;p.pause=2.5}}
   const sw=p.pause>0?0:Math.sin(p.t)*.55;
@@ -1503,8 +1542,12 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 
+/* gleiche Boden-Texturen nur einmal erzeugen */
+{const memo=f=>{let c;return()=>c||(c=f())};sandCanvas=memo(sandCanvas);grassCanvas=memo(grassCanvas);cobbleCanvas=memo(cobbleCanvas);slabCanvas=memo(slabCanvas);paveCanvas=memo(paveCanvas);asphaltCanvas=memo(asphaltCanvas)}
+/* alle Texturen schon beim Laden an die Grafikkarte geben – Safari kann ungenutzte Canvas später leeren (schwarze Häuser) */
+function uploadTextures(){scene.traverse(o=>{for(const m of[].concat(o.material||[]))for(const k of['map','bumpMap','emissiveMap','alphaMap'])if(m[k])renderer.initTexture(m[k])})}
 requestAnimationFrame(()=>setTimeout(()=>{
-  try{build();buildCrossing();buildFar();initTour()}catch(err){console.error(err);$('loader').textContent='Fehler beim Aufbau: '+err.message;return}
+  try{build();buildCrossing();buildFar();initTour();uploadTextures()}catch(err){console.error(err);$('loader').textContent='Fehler beim Aufbau: '+err.message;return}
   $('loader').style.opacity=0;setTimeout(()=>$('loader').remove(),700);
   $('start').classList.remove('hidden');$('go').disabled=false;$('go').textContent='Rundgang starten';
   requestAnimationFrame(frame);

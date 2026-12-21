@@ -204,7 +204,7 @@ const matWood=stdMat(woodCanvas(),1.5,{rough:.85,bump:.6});
 const matMetal=new THREE.MeshStandardMaterial({color:0x3a4238,roughness:.55,metalness:.6});
 const matGreen=new THREE.MeshStandardMaterial({color:0x56664f,roughness:.6,metalness:.35,map:TX(plateCanvas()),});
 const matBlack=new THREE.MeshStandardMaterial({color:0x151515,roughness:.7});
-const matGlass=new THREE.MeshStandardMaterial({color:0x8fb2c8,roughness:.05,metalness:.1,transparent:true,opacity:.2,depthWrite:false});
+const matGlass=new THREE.MeshBasicMaterial({color:0x5a6c78,transparent:true,opacity:.14,depthWrite:false}); /* unbeleuchtet: keine Lichter-/Reflexionsberechnung -> kein Lag */
 
 /* ---------- Sky ---------- */
 const skyU={top:{value:new THREE.Color()},mid:{value:new THREE.Color()},bot:{value:new THREE.Color()},sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:new THREE.Color()},night:{value:0},time:{value:0}};
@@ -2146,6 +2146,7 @@ function updateWorld(dt){
   hemi.color.copy(S.hemiS);hemi.groundColor.copy(S.hemiG);hemi.intensity=S.hemiI;
   skyU.top.value.copy(S.top);skyU.mid.value.copy(S.mid);skyU.bot.value.copy(S.bot);skyU.sunDir.value.copy(S.dir);skyU.sunCol.value.copy(S.sunCol);skyU.night.value=S.night;skyU.time.value=T;
   sky.position.copy(camera.position);
+  matGlass.color.copy(S.bot).multiplyScalar(.55);
   renderer.toneMappingExposure=S.expo;bloom.strength=S.bloom;
   winK=Math.max(S.night,S.lamps*.8);winMats.forEach(m=>m.emissiveIntensity=winK*1.7);
   eastLampMat.emissiveIntensity=S.lamps*3.2;westLampMat.emissiveIntensity=S.lamps*3.2;
